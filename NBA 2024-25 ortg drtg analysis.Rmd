@@ -1,0 +1,120 @@
+---
+title: "2024-25 NBA Offense vs. Defense Analysis"
+author: "Omar Kayali"
+date: "2026-01-18"
+output:
+  html_document:
+    df_print: paged
+---
+
+# NBA Offensive and Defensive Impact on Wins in the 2024-25 Regular Season
+
+## Project Goal
+Analyze whether offensive or defensive efficiency affected a team's success more in the 2024-25 NBA regular season.
+
+## Method
+- Standardized offensive and defensive ratings (ortg and drtg), which represent a team's points scored per 100 possessions and points allowed per 100 possessions, respectively.
+- Built linear regression model, "Win % ~ Offense + Defense"
+
+## Insights
+- Offensive efficiency mattered more than defensive efficiency, but both were necessary for a team to be elite
+- Teams who performed well on end of the court but poorly on the other (e.g, Orlando Magic, Phoenix Suns, Utah Jazz) were held down by their one way play
+- Elite teams (Oklahoma City Thunder, Boston Celtics, Cleveland Cavaliers) were effective on both ends of the court
+- In general, offense was up around the league: only the one-seeded had a drtg of below 105, and only two other teams (the Los Angeles Clippers and Orlando Magic) had drtgs of below 110
+
+## Limitations
+This analysis is centered around the regular season metrics of one season. It does not account for:
+- Strength of schedule
+- Injuries/roster changes
+- Playoff metrics
+- Matchup-specific dynamics
+- Game to game variance
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(ggplot2)
+library(ggrepel)
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+```
+
+### Data Setup
+
+```{r}
+team_stats <- read_csv("nba offensive_defensive ratings - 2024-25.csv");
+team_stats <- team_stats %>%
+  mutate(team = toupper(team))
+team_stats$off_z <- scale(team_stats$ortg)
+team_stats$def_z <- scale(team_stats$drtg)
+```
+
+### Regression
+```{r}
+model <- lm(winpercent ~ off_z + I(-def_z), data = team_stats)
+summary(model)
+
+barplot(
+  coef(model)[-1],
+  names.arg = c("Offense", "Defense"),
+  main = "NBA: Impact of Efficiency on Winning",
+  ylab = "Regression Coefficient"
+)
+```
+
+### Plots
+
+```{r}
+# Named vector of NBA team colors (primary colors)
+team_colors <- c(
+  "BOS" = "#007A33", "LAL" = "#552583", "GSW" = "#1D428A",
+  "MIL" = "#00471B", "MIA" = "#98002E", "NYK" = "#F58426",
+  "PHX" = "#E56020", "DEN" = "#0E2240", "OKC" = "#007AC1",
+  "CHA" = "#1D1160", "ATL" = "#E03A3E", "CHI" = "#CE1141",
+  "CLE" = "#6F263D", "DAL" = "#00538C", "HOU" = "#CE1141",
+  "MIN" = "#0C2340", "NOP" = "#0C2340", "UTA" = "#002B5C",
+  "SAS" = "#C4CED4", "POR" = "#E03A3E", "SAC" = "#5A2D81",
+  "TOR" = "#CE1141", "WAS" = "#002B5C", "LAC" = "#C8102E",
+  "DET" = "#1D42BA", "ORL" = "#0077C0", "PHI" = "#006BB6",
+  "IND" = "#002D62", "MEM" = "#5D76A9"
+)
+
+# Offense vs Win% scatter with team colors
+ggplot(team_stats, aes(x = ortg, y = winpercent, label = team, color = team)) +
+  geom_point(size = 4) +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linetype = "dashed") +
+  geom_text_repel(size = 3.5, max.overlaps = 30) +
+  scale_color_manual(values = team_colors) +   # assign team colors
+  labs(
+    title = "NBA Offensive Rating vs Win Percentage (2024-25)",
+    x = "Offensive Rating (ORTG)",
+    y = "Win Percentage"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "none")
+
+ggplot(team_stats, aes(x = drtg, y = winpercent, label = team, color = team)) +
+  geom_point(size = 3) +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linetype = "dashed") +
+  geom_text_repel(size = 3, max.overlaps = 30) +
+  scale_color_manual(values = team_colors) +
+  labs(
+    title = "NBA Defensive Rating vs Win Percentage (2024-25)",
+    x = "Defensive Rating (DRTG)",
+    y = "Win Percentage"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "none")
+
+ggplot(team_stats, aes(x = ortg, y = drtg, label = team, color = winpercent)) +
+  geom_point(size = 5) +
+  geom_text_repel(size = 3.5, max.overlaps = 30) +
+  scale_color_gradient(low = "red", high = "green") +
+  labs(
+    title = "NBA Team Offense vs Defense (2024-25)",
+    subtitle = "Color indicates win percentage, green = more wins",
+    x = "Offensive Rating (ORTG)",
+    y = "Defensive Rating (DRTG)",
+    color = "Win %"
+  ) +
+  theme_minimal(base_size = 14)
+
+```
